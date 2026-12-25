@@ -94,8 +94,8 @@ def main(argv: list[str] | None = None) -> None:
     train, production = temporal_split(clean(load_raw(args.raw)))
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    train.to_csv(args.out_dir / "train.csv", index=False)
-    production.to_csv(args.out_dir / "production.csv", index=False)
+    train.to_csv(args.out_dir / "train.csv", index=False, lineterminator="\n")
+    production.to_csv(args.out_dir / "production.csv", index=False, lineterminator="\n")
 
     for name, part in (("train", train), ("production", production)):
         logger.info(

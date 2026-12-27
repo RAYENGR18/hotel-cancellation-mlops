@@ -29,7 +29,9 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
-RUN useradd --create-home --uid 1000 appuser
+# /mlflow : données du serveur MLflow, qui utilise la même image (docker-compose).
+RUN useradd --create-home --uid 1000 appuser \
+    && install -d -o appuser -g appuser /mlflow
 
 WORKDIR /app
 COPY --from=builder /app/.venv ./.venv

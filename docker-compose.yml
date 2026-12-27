@@ -1,0 +1,11 @@
+services:
+  api:
+    build: .
+    image: hotel-cancellation-api
+    ports:
+      - "8000:8000"
+    # Facultatif : sans fichier .env, l'API démarre sans modèle.
+    env_file:
+      - path: .env
+        required: false
+    restart: unless-stopped

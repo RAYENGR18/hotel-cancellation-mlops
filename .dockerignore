@@ -1,0 +1,8 @@
+# On ignore tout, puis on autorise seulement ce dont l'image a besoin.
+# Ainsi .env, .git, data/ et .venv/ ne peuvent pas entrer dans l'image.
+*
+!pyproject.toml
+!poetry.lock
+!src
+**/__pycache__
+**/*.pyc

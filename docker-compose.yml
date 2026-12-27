@@ -8,4 +8,40 @@ services:
     env_file:
       - path: .env
         required: false
+    # Rapport de dérive produit par le pipeline, en lecture seule.
+    volumes:
+      - ./reports:/app/reports:ro
     restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    # 3001 : le port 3000 est souvent déjà utilisé par un autre projet.
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      # Consultation sans mot de passe, accessible seulement depuis ce PC.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:

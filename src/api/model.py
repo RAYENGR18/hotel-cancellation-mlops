@@ -1,9 +1,12 @@
-"""Chargement du modèle depuis le Model Registry MLflow."""
+"""Chargement du modèle et de son seuil depuis le Model Registry MLflow."""
 
 import logging
 import os
+import re
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_THRESHOLD = 0.5
 
 
 def load_model():
@@ -26,3 +29,40 @@ def load_model():
     except Exception:
         logger.exception("Impossible de charger le modèle %s", uri)
         return None
+
+
+def get_model_version():
+    """Renvoie la version du registre désignée par MODEL_URI, ou None."""
+    uri = os.getenv("MODEL_URI") or ""
+    match = re.fullmatch(r"models:/([^/@]+)(?:@([^/@]+)|/(\d+))", uri)
+    if match is None:
+        return None
+    name, alias, version = match.groups()
+    try:
+        from mlflow import MlflowClient
+
+        client = MlflowClient()
+        if alias:
+            return client.get_model_version_by_alias(name, alias)
+        return client.get_model_version(name, version)
+    except Exception:
+        logger.exception("Version du modèle introuvable : %s", uri)
+        return None
+
+
+def resolve_threshold(tags: dict[str, str]) -> float:
+    """Choisit le seuil : variable THRESHOLD, puis tag du modèle, puis 0,5."""
+    for source, value in (
+        ("variable THRESHOLD", os.getenv("THRESHOLD")),
+        ("tag threshold", tags.get("threshold")),
+    ):
+        if not value:
+            continue
+        try:
+            threshold = float(value)
+        except ValueError:
+            threshold = -1.0
+        if 0 <= threshold <= 1:
+            return threshold
+        logger.warning("Seuil ignoré (%s) : %r", source, value)
+    return DEFAULT_THRESHOLD

@@ -4,13 +4,50 @@ services:
     image: hotel-cancellation-api
     ports:
       - "8000:8000"
-    # Facultatif : sans fichier .env, l'API démarre sans modèle.
+    # Facultatif : THRESHOLD et autres réglages.
     env_file:
       - path: .env
         required: false
+    environment:
+      # Depuis un conteneur, MLflow s'appelle « mlflow », pas 127.0.0.1.
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      # Tant que ce modèle n'existe pas, l'API démarre sans modèle.
+      MODEL_URI: ${MODEL_URI:-models:/hotel-cancellation@production}
+    depends_on:
+      mlflow:
+        condition: service_healthy
     # Rapport de dérive produit par le pipeline, en lecture seule.
     volumes:
       - ./reports:/app/reports:ro
+    restart: unless-stopped
+
+  # Même image que l'API : le serveur et le client ont la même version de MLflow.
+  mlflow:
+    build: .
+    image: hotel-cancellation-api
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      - --workers=1
+      - --backend-store-uri=sqlite:////mlflow/mlflow.db
+      - --artifacts-destination=/mlflow/artifacts
+      # Adresses acceptées : ce PC et les autres conteneurs. Le reste est refusé.
+      - --allowed-hosts=localhost:5000,127.0.0.1:5000,mlflow:5000
+    environment:
+      # Tâches de fond inutiles ici : les couper réduit beaucoup la mémoire.
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - mlflow-data:/mlflow
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
     restart: unless-stopped
 
   prometheus:
@@ -43,5 +80,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  mlflow-data:
   prometheus-data:
   grafana-data:

@@ -1,0 +1,11 @@
+groups:
+  - name: hotel-cancellation
+    rules:
+      - alert: DeriveDesDonnees
+        expr: hotel_drift_share >= 0.30
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $value | humanizePercentage }} des variables sont en dérive"
+          description: "Le seuil de 30 % est atteint : un réentraînement est nécessaire."

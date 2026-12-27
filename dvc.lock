@@ -20,3 +20,39 @@ stages:
       hash: md5
       md5: f25d7e8dd3aacbcd79ff2687b977b8b0
       size: 8892361
+  train:
+    cmd: python -m src.models.train
+    deps:
+    - path: data/processed/production.csv
+      hash: md5
+      md5: ffca7d8bd1c58a166942b6a58d5a8ac8
+      size: 4506696
+    - path: data/processed/train.csv
+      hash: md5
+      md5: f25d7e8dd3aacbcd79ff2687b977b8b0
+      size: 8892361
+    - path: src/features/schema.py
+      hash: md5
+      md5: f442339fd762023a2c371c11573e3bf8
+      size: 669
+    - path: src/models/evaluate.py
+      hash: md5
+      md5: cc0211e5946ad69fe32c6f6ce1002361
+      size: 2897
+    - path: src/models/train.py
+      hash: md5
+      md5: cdfbcd70268125a8b00dcb9b160c9948
+      size: 6612
+    outs:
+    - path: reports/confusion_matrix.png
+      hash: md5
+      md5: fb1d34b016ea46d323e8912b2d2b07c5
+      size: 17100
+    - path: reports/metrics.json
+      hash: md5
+      md5: 00f3fb295fb834b2b5788e5639982bf2
+      size: 137
+    - path: reports/roc_curve.png
+      hash: md5
+      md5: 0862a78ce2ef80d03b81952cf68ead74
+      size: 33371

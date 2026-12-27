@@ -7,3 +7,20 @@ stages:
     outs:
       - data/processed/train.csv
       - data/processed/production.csv
+  train:
+    cmd: python -m src.models.train
+    deps:
+      - data/processed/train.csv
+      - data/processed/production.csv
+      - src/features/schema.py
+      - src/models/evaluate.py
+      - src/models/train.py
+    outs:
+      # Petits fichiers : ils sont suivis par Git, pas par DVC.
+      - reports/confusion_matrix.png:
+          cache: false
+      - reports/roc_curve.png:
+          cache: false
+    metrics:
+      - reports/metrics.json:
+          cache: false

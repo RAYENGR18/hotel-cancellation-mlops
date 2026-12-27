@@ -1,0 +1,3 @@
+# Mêmes fins de ligne (LF) sur Windows et Linux : sinon DVC croit que les
+# fichiers ont changé et relance tout le pipeline.
+* text=auto eol=lf

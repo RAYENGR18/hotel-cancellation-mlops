@@ -1,0 +1,37 @@
+# Déploiement Prefect. À lancer depuis la racine du projet :
+#
+#   Terminal 1 : poetry run prefect server start
+#   Terminal 2 : poetry run prefect config set PREFECT_API_URL=http://127.0.0.1:4200/api
+#                poetry run prefect work-pool create hotel-pool --type process
+#                poetry run prefect --no-prompt deploy --all
+#                poetry run prefect worker start --pool hotel-pool
+#   Terminal 3 : poetry run prefect deployment run entrainement/entrainement-mensuel
+#
+# Interface : http://127.0.0.1:4200
+name: hotel-cancellation-mlops
+
+# Remplacé par le dossier courant au moment du « deploy » : aucun chemin personnel
+# n'est écrit ici. Si le projet est déplacé, relancer le « deploy ».
+pull:
+  - prefect.deployments.steps.set_working_directory:
+      directory: "{{ $PWD }}"
+
+deployments:
+  - name: entrainement-mensuel
+    description: Prépare les données, entraîne, évalue et promeut le modèle.
+    entrypoint: pipelines/training_flow.py:training_flow
+    work_pool:
+      name: hotel-pool
+    schedules:
+      # Le 1er de chaque mois à 3 h.
+      - cron: "0 3 1 * *"
+        timezone: Africa/Tunis
+
+  # Flow de surveillance de Rayen (R3), à activer quand il sera fusionné :
+  # - name: surveillance-mensuelle
+  #   entrypoint: pipelines/monitoring_flow.py:monitoring_flow
+  #   work_pool:
+  #     name: hotel-pool
+  #   schedules:
+  #     - cron: "0 4 1 * *"
+  #       timezone: Africa/Tunis

@@ -10,9 +10,11 @@ Usage :
     python -m src.models.train
 """
 
+import calendar
 import json
 import logging
 import os
+import tempfile
 from pathlib import Path
 
 import mlflow
@@ -36,9 +38,9 @@ TRAIN_PATH = Path("data/processed/train.csv")
 TEST_PATH = Path("data/processed/production.csv")
 REPORTS_DIR = Path("reports")
 
-VALIDATION_YEAR = 2016
-VALIDATION_MONTHS = ["September", "October", "November", "December"]
+VALIDATION_MONTHS = 4  # Les 4 derniers mois : septembre à décembre 2016.
 SEED = 42
+MONTH_NUMBERS = {name: i for i, name in enumerate(calendar.month_name) if name}
 
 
 def configure_mlflow() -> None:
@@ -54,11 +56,16 @@ def load_data(path: Path) -> pd.DataFrame:
     return pd.read_csv(path, keep_default_na=False)
 
 
+def arrival_month(df: pd.DataFrame) -> pd.Series:
+    """Mois d'arrivée au format « 2017-08 », facile à trier et à comparer."""
+    month = df["arrival_date_month"].map(MONTH_NUMBERS)
+    return df["arrival_date_year"].astype(str) + "-" + month.astype(str).str.zfill(2)
+
+
 def split_validation(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Garde la fin de 2016 pour la validation, le reste pour l'entraînement."""
-    is_validation = (df["arrival_date_year"] == VALIDATION_YEAR) & df[
-        "arrival_date_month"
-    ].isin(VALIDATION_MONTHS)
+    """Garde les derniers mois pour la validation, le reste pour l'entraînement."""
+    month = arrival_month(df)
+    is_validation = month.isin(sorted(month.unique())[-VALIDATION_MONTHS:])
     return df[~is_validation], df[is_validation]
 
 
@@ -119,17 +126,27 @@ def compare_models(fit: pd.DataFrame, valid: pd.DataFrame) -> tuple[str, float]:
     return best, results[best][1]
 
 
-def train_and_log() -> dict:
+def train_and_log(
+    train: pd.DataFrame | None = None, test: pd.DataFrame | None = None
+) -> dict:
     """Compare, réentraîne le meilleur modèle et l'enregistre dans MLflow.
 
-    Renvoie la version enregistrée, son seuil et ses métriques sur 2017.
+    Sans argument : entraînement de référence (2015-2016, test sur 2017), dont
+    les résultats sont écrits dans reports/. Avec des données : réentraînement
+    après une dérive, enregistré seulement dans MLflow.
+
+    Renvoie la version enregistrée, son seuil et ses métriques sur le test.
     """
     configure_mlflow()
     mlflow.set_experiment(EXPERIMENT)
-    train, test = load_data(TRAIN_PATH), load_data(TEST_PATH)
+    baseline = train is None or test is None
+    if baseline:
+        train, test = load_data(TRAIN_PATH), load_data(TEST_PATH)
     fit, valid = split_validation(train)
+    trained_until = arrival_month(train).max()
 
-    with mlflow.start_run(run_name="entrainement"):
+    run_name = "entrainement" if baseline else "reentrainement"
+    with mlflow.start_run(run_name=run_name):
         best, threshold = compare_models(fit, valid)
 
         # Le meilleur modèle est réentraîné sur toutes les données 2015-2016.
@@ -139,11 +156,18 @@ def train_and_log() -> dict:
         metrics = compute_metrics(test[TARGET], probas, threshold)
 
         mlflow.log_params(
-            {"algorithm": best, "threshold": threshold, "train_rows": len(train)}
+            {
+                "algorithm": best,
+                "threshold": threshold,
+                "train_rows": len(train),
+                "trained_until": trained_until,
+            }
         )
         mlflow.log_metrics(metrics)
-        for path in save_plots(test[TARGET], probas, threshold, REPORTS_DIR):
-            mlflow.log_artifact(str(path))
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = REPORTS_DIR if baseline else Path(tmp)
+            for path in save_plots(test[TARGET], probas, threshold, out_dir):
+                mlflow.log_artifact(str(path))
 
         info = mlflow.sklearn.log_model(
             pipeline,
@@ -158,12 +182,14 @@ def train_and_log() -> dict:
     client = mlflow.MlflowClient()
     client.set_model_version_tag(MODEL_NAME, version, "threshold", str(threshold))
     client.set_model_version_tag(MODEL_NAME, version, "algorithm", best)
+    client.set_model_version_tag(MODEL_NAME, version, "trained_until", trained_until)
 
-    report = {"algorithm": best, "threshold": threshold, **metrics}
-    (REPORTS_DIR / "metrics.json").write_text(
-        json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n"
-    )
-    logger.info("Version %s (%s), test 2017 : %s", version, best, metrics)
+    if baseline:
+        report = {"algorithm": best, "threshold": threshold, **metrics}
+        (REPORTS_DIR / "metrics.json").write_text(
+            json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n"
+        )
+    logger.info("Version %s (%s), test : %s", version, best, metrics)
     return {"version": version, "threshold": threshold, "metrics": metrics}
 
 

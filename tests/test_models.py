@@ -32,9 +32,10 @@ def fake_bookings(year: int, months: list[str], n: int = 200) -> pd.DataFrame:
 @pytest.fixture
 def workspace(monkeypatch, tmp_path):
     """Données fictives et MLflow temporaire, sans toucher au vrai projet."""
-    pd.concat(
-        [fake_bookings(2016, ["March"]), fake_bookings(2016, ["October"])]
-    ).to_csv(tmp_path / "train.csv", index=False)
+    autumn = ["September", "October", "November", "December"]
+    pd.concat([fake_bookings(2015, ["March"]), fake_bookings(2016, autumn)]).to_csv(
+        tmp_path / "train.csv", index=False
+    )
     fake_bookings(2017, ["March"]).to_csv(tmp_path / "test.csv", index=False)
 
     monkeypatch.chdir(tmp_path)
@@ -57,16 +58,17 @@ def test_features_match_the_api():
     assert len(FEATURES) == len(set(FEATURES))
 
 
-def test_validation_is_the_end_of_2016():
+def test_validation_is_the_last_four_months():
+    months = ["December", "August", "September", "October", "November", "December"]
     df = pd.DataFrame(
         {
-            "arrival_date_year": [2015, 2016, 2016],
-            "arrival_date_month": ["October", "March", "October"],
+            "arrival_date_year": [2015, 2016, 2016, 2016, 2016, 2016],
+            "arrival_date_month": months,
         }
     )
     fit, valid = train.split_validation(df)
     assert list(fit.index) == [0, 1]
-    assert list(valid.index) == [2]
+    assert list(valid.index) == [2, 3, 4, 5]
 
 
 def test_threshold_reaches_the_target_recall():
@@ -130,3 +132,31 @@ def test_better_model_replaces_the_current_one(workspace, monkeypatch):
 def test_latest_version_without_model(workspace):
     with pytest.raises(SystemExit):
         registry.latest_version()
+
+
+def test_same_model_with_a_better_threshold_is_promoted(workspace, monkeypatch):
+    """À ROC-AUC égal, le F1 au seuil de chaque version départage."""
+    monkeypatch.setattr(train, "choose_threshold", lambda y, probas: 0.001)
+    registry.promote_if_better(train.train_and_log()["version"])
+    monkeypatch.setattr(train, "choose_threshold", lambda y, probas: 0.5)
+    assert registry.promote_if_better(train.train_and_log()["version"]) is True
+
+
+def test_models_are_compared_only_on_unseen_months(workspace):
+    """Le champion a vu mars 2017 : ce mois ne peut plus servir à comparer."""
+    known = train.load_data(train.TRAIN_PATH)
+    march = train.load_data(train.TEST_PATH)
+    champion = train.train_and_log(pd.concat([known, march]), march)["version"]
+    registry.promote_if_better(champion)
+    client = mlflow.MlflowClient()
+    assert registry.trained_until(client, champion) == "2017-03"
+
+    other = train.train_and_log()["version"]
+    assert registry.promote_if_better(other) is False
+    assert registry.current_version(client) == champion
+
+
+def test_retraining_does_not_change_the_reports(workspace):
+    known, new = train.load_data(train.TRAIN_PATH), train.load_data(train.TEST_PATH)
+    train.train_and_log(known, new)
+    assert not (workspace / "reports").exists()

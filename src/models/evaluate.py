@@ -17,9 +17,9 @@ from sklearn.metrics import (
 matplotlib.use("Agg")  # Pas de fenêtre : les images sont écrites dans des fichiers.
 import matplotlib.pyplot as plt  # noqa: E402
 
-# Objectif métier : détecter 75 % des annulations. On vise 80 % sur la validation
-# pour garder une marge, car les données futures sont un peu différentes.
-TARGET_RECALL = 0.80
+# Objectif métier du SYNOPSIS : détecter 75 % des annulations. Viser plus haut
+# ajoute des fausses alertes et fait passer la précision sous l'objectif de 65 %.
+TARGET_RECALL = 0.75
 
 
 def choose_threshold(y_true, probas, target_recall: float = TARGET_RECALL) -> float:
@@ -31,7 +31,7 @@ def choose_threshold(y_true, probas, target_recall: float = TARGET_RECALL) -> fl
     _, recall, thresholds = precision_recall_curve(y_true, probas)
     valid = thresholds[recall[:-1] >= target_recall]
     # Arrondi vers le bas, pour ne pas repasser sous le rappel demandé.
-    return float(np.floor(valid.max() * 1000) / 1000)
+    return float(np.floor(float(valid.max()) * 1000) / 1000)
 
 
 def compute_metrics(y_true, probas, threshold: float) -> dict[str, float]:

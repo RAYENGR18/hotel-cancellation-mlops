@@ -56,3 +56,31 @@ stages:
       hash: md5
       md5: 0862a78ce2ef80d03b81952cf68ead74
       size: 33371
+  drift:
+    cmd: python -m src.monitoring.simulate
+    deps:
+    - path: data/processed/production.csv
+      hash: md5
+      md5: ffca7d8bd1c58a166942b6a58d5a8ac8
+      size: 4506696
+    - path: data/processed/train.csv
+      hash: md5
+      md5: f25d7e8dd3aacbcd79ff2687b977b8b0
+      size: 8892361
+    - path: src/features/schema.py
+      hash: md5
+      md5: f442339fd762023a2c371c11573e3bf8
+      size: 669
+    - path: src/monitoring/drift.py
+      hash: md5
+      md5: 57ef1b928b47f1176822c696c89c3435
+      size: 4363
+    - path: src/monitoring/simulate.py
+      hash: md5
+      md5: 3f07b0736eb4197c6e14d0e355478e1a
+      size: 5790
+    outs:
+    - path: reports/drift_by_month.png
+      hash: md5
+      md5: 839a6033ae51a682f0b437ab73316102
+      size: 30197

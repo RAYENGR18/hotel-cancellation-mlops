@@ -24,3 +24,14 @@ stages:
     metrics:
       - reports/metrics.json:
           cache: false
+  drift:
+    cmd: python -m src.monitoring.simulate
+    deps:
+      - data/processed/train.csv
+      - data/processed/production.csv
+      - src/features/schema.py
+      - src/monitoring/drift.py
+      - src/monitoring/simulate.py
+    outs:
+      - reports/drift_by_month.png:
+          cache: false

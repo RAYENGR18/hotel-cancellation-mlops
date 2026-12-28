@@ -17,3 +17,5 @@ desktop.ini
 .vscode/
 .env
 mlflow.db
+reports/drift.json
+reports/drift_report.html

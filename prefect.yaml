@@ -27,11 +27,12 @@ deployments:
       - cron: "0 3 1 * *"
         timezone: Africa/Tunis
 
-  # Flow de surveillance de Rayen (R3), à activer quand il sera fusionné :
-  # - name: surveillance-mensuelle
-  #   entrypoint: pipelines/monitoring_flow.py:monitoring_flow
-  #   work_pool:
-  #     name: hotel-pool
-  #   schedules:
-  #     - cron: "0 4 1 * *"
-  #       timezone: Africa/Tunis
+  - name: surveillance-mensuelle
+    description: Mesure la dérive et réentraîne le modèle en cas d'alerte.
+    entrypoint: pipelines/monitoring_flow.py:monitoring_flow
+    work_pool:
+      name: hotel-pool
+    schedules:
+      # Le 1er de chaque mois à 4 h, après l'entraînement.
+      - cron: "0 4 1 * *"
+        timezone: Africa/Tunis

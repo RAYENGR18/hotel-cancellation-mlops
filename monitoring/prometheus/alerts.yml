@@ -2,7 +2,8 @@ groups:
   - name: hotel-cancellation
     rules:
       - alert: DeriveDesDonnees
-        expr: hotel_drift_share >= 0.30
+        # max : les deux copies lisent le même rapport, une seule alerte suffit.
+        expr: max(hotel_drift_share) >= 0.30
         for: 15s
         labels:
           severity: critical

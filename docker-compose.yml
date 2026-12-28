@@ -1,30 +1,59 @@
+# Réglages communs aux deux copies de l'API.
+x-api: &api
+  build: .
+  # Facultatif : THRESHOLD et autres réglages.
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    # Depuis un conteneur, MLflow s'appelle « mlflow », pas 127.0.0.1.
+    MLFLOW_TRACKING_URI: http://mlflow:5000
+    # Tant que ce modèle n'existe pas, l'API démarre sans modèle.
+    MODEL_URI: ${MODEL_URI:-models:/hotel-cancellation@production}
+  depends_on:
+    mlflow:
+      condition: service_healthy
+  # Rapport de dérive produit par le pipeline, en lecture seule.
+  volumes:
+    - ./reports:/app/reports:ro
+  restart: unless-stopped
+
 services:
-  api:
-    build: .
-    image: hotel-cancellation-api
+  # Deux copies de l'API : une active, une en attente (pipelines/blue_green.py).
+  # Une image par copie : installer une version ne remplace pas l'autre.
+  api-blue:
+    <<: *api
+    image: hotel-cancellation-api:blue
+
+  api-green:
+    <<: *api
+    image: hotel-cancellation-api:green
+
+  # Seule entrée publique : envoie les requêtes à la copie active.
+  nginx:
+    image: nginx:1.30.9-alpine
+    # Au premier démarrage, la copie active est « blue ».
+    command:
+      - sh
+      - -c
+      - >-
+        [ -f /etc/nginx/active/color.conf ]
+        || echo 'set $$color blue;' > /etc/nginx/active/color.conf;
+        exec nginx -g 'daemon off;'
     ports:
       - "8000:8000"
-    # Facultatif : THRESHOLD et autres réglages.
-    env_file:
-      - path: .env
-        required: false
-    environment:
-      # Depuis un conteneur, MLflow s'appelle « mlflow », pas 127.0.0.1.
-      MLFLOW_TRACKING_URI: http://mlflow:5000
-      # Tant que ce modèle n'existe pas, l'API démarre sans modèle.
-      MODEL_URI: ${MODEL_URI:-models:/hotel-cancellation@production}
-    depends_on:
-      mlflow:
-        condition: service_healthy
-    # Rapport de dérive produit par le pipeline, en lecture seule.
     volumes:
-      - ./reports:/app/reports:ro
+      - ./deployment/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - nginx-active:/etc/nginx/active
+    depends_on:
+      - api-blue
+      - api-green
     restart: unless-stopped
 
-  # Même image que l'API : le serveur et le client ont la même version de MLflow.
+  # Même Dockerfile que l'API : le serveur et le client ont la même version de MLflow.
   mlflow:
     build: .
-    image: hotel-cancellation-api
+    image: hotel-cancellation-mlflow
     command:
       - mlflow
       - server
@@ -58,7 +87,8 @@ services:
       - ./monitoring/prometheus:/etc/prometheus:ro
       - prometheus-data:/prometheus
     depends_on:
-      - api
+      - api-blue
+      - api-green
     restart: unless-stopped
 
   grafana:
@@ -80,6 +110,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  nginx-active:
   mlflow-data:
   prometheus-data:
   grafana-data:

@@ -121,7 +121,38 @@
             "mode": "palette-classic"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^blue/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^green/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "reduceOptions": {
@@ -139,7 +170,7 @@
             "uid": "prometheus"
           },
           "expr": "hotel_model_info",
-          "legendFormat": "v{{version}}",
+          "legendFormat": "{{color}} : v{{version}}",
           "instant": true
         }
       ]
@@ -166,14 +197,46 @@
             "mode": "palette-classic"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^blue/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^green/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ]
-        }
+        },
+        "textMode": "value_and_name"
       },
       "targets": [
         {
@@ -183,7 +246,7 @@
             "uid": "prometheus"
           },
           "expr": "hotel_decision_threshold",
-          "legendFormat": "",
+          "legendFormat": "{{color}}",
           "instant": true
         }
       ]
@@ -240,7 +303,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "hotel_drift_share",
+          "expr": "max(hotel_drift_share)",
           "legendFormat": "",
           "instant": true
         }
@@ -269,7 +332,38 @@
             "mode": "palette-classic"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^blue/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^green/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {},
       "targets": [
@@ -279,8 +373,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (path, status) (rate(hotel_http_requests_total{path=~\"/predict.*\"}[1m]))",
-          "legendFormat": "{{path}} {{status}}"
+          "expr": "sum by (color, status) (rate(hotel_http_requests_total{path=~\"/predict.*\"}[1m]))",
+          "legendFormat": "{{color}} {{status}}"
         }
       ]
     },
@@ -430,7 +524,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sort_desc(hotel_drift_psi)",
+          "expr": "sort_desc(max by (feature) (hotel_drift_psi))",
           "legendFormat": "{{feature}}",
           "instant": true
         }

@@ -1,0 +1,42 @@
+name: Rapport CML
+
+on:
+  pull_request:
+
+# Droits minimaux : lire le code, écrire un commentaire.
+permissions:
+  contents: read
+  pull-requests: write
+
+# Un nouveau push annule le rapport en cours, devenu inutile.
+concurrency:
+  group: cml-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Le dernier commit de la branche, et non la fusion simulée par GitHub.
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: iterative/setup-cml@v2
+        with:
+          version: "0.20.6"
+          vega: "false"
+
+      - name: Écrire le rapport
+        env:
+          # Images lues dans le dépôt, à la version exacte de ce commit.
+          # Cela suppose que le dépôt est public.
+          IMAGES: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.event.pull_request.head.sha }}/reports
+        run: python3 pipelines/cml_report.py "$IMAGES" | tee rapport.md
+
+      - name: Publier le commentaire
+        env:
+          REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        # update : un seul commentaire par PR, mis à jour à chaque push.
+        run: cml comment update --target="pr/$PR" rapport.md

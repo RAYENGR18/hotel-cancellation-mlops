@@ -78,7 +78,17 @@ poetry install
 
 **2. Ajouter les données**
 
-Il n'y a pas encore de stockage DVC partagé. Télécharger `hotel_bookings.csv` depuis Kaggle (lien ci-dessus) et le placer dans `data/raw/`.
+Membres du binôme : les données sont dans un bucket privé Backblaze B2, suivi par DVC. Enregistrer sa clé une seule fois, puis télécharger :
+
+```bash
+poetry run dvc remote modify --local b2 access_key_id <keyID>
+poetry run dvc remote modify --local b2 secret_access_key <applicationKey>
+poetry run dvc pull
+```
+
+`--local` écrit la clé dans `.dvc/config.local`, que Git ignore : elle ne doit jamais être partagée ni commitée.
+
+Sans clé : télécharger `hotel_bookings.csv` depuis Kaggle (lien ci-dessus) et le placer dans `data/raw/`.
 
 **3. Démarrer les services**
 
@@ -231,7 +241,7 @@ GitHub Actions lance ces trois vérifications sur chaque Pull Request. CML y ajo
 
 ## Limites
 
-- Les données brutes sont à télécharger à la main, tant que le stockage DVC partagé n'existe pas.
+- Le stockage DVC est privé : sans clé, les données brutes sont à télécharger depuis Kaggle.
 - MLflow est local : chaque membre du binôme a son propre historique.
 - 2017 sert de production simulée. La dérive d'août vient en partie de la saison.
 - La variable `country` semble parfois corrigée à l'arrivée du client : le score réel pourrait être un peu plus bas.

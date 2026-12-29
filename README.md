@@ -1,5 +1,7 @@
 # Plateforme MLOps de prédiction des annulations de réservations hôtelières
 
+[![CI](https://github.com/RAYENGR18/hotel-cancellation-mlops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/RAYENGR18/hotel-cancellation-mlops/actions/workflows/ci.yml)
+
 Projet de fin de module MLOps (session 2026-2027), réalisé en binôme par Rayen Gragba et Chedi Trabelsi.
 
 ## Objectif
@@ -33,6 +35,21 @@ Le seuil de décision (0,253) est choisi sur les quatre derniers mois de 2016. L
 Source : <https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand>
 
 Le découpage est temporel : les arrivées 2015-2016 servent à l'entraînement, celles de 2017 simulent le flux de production.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    B2[("Backblaze B2<br>données DVC")] --> TRAIN["Entraînement<br>Prefect"]
+    TRAIN --> MLF["MLflow<br>suivi et registre"]
+    MLF --> API["API Blue / Green<br>FastAPI"]
+    CLIENT(["Hôtel"]) --> NGINX["Nginx"] --> API
+    API --> PROM["Prometheus"] --> GRAF["Grafana"]
+    B2 --> DRIFT["Surveillance<br>PSI, Evidently"]
+    DRIFT -- "rapport de dérive" --> API
+    DRIFT -- "alerte : réentraînement" --> MLF
+    GIT["GitHub Actions<br>tests et rapport CML"] -. "vérifie chaque PR" .-> API
+```
 
 ## Outils
 
@@ -75,6 +92,8 @@ git clone https://github.com/RAYENGR18/hotel-cancellation-mlops.git
 cd hotel-cancellation-mlops
 poetry install
 ```
+
+Sans Poetry : `pip install -r requirements.txt` dans un environnement virtuel, puis retirer `poetry run` des commandes.
 
 **2. Ajouter les données**
 

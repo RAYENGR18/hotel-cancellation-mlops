@@ -43,7 +43,7 @@ flowchart LR
     B2[("Backblaze B2<br>données DVC")] --> TRAIN["Entraînement<br>Prefect"]
     TRAIN --> MLF["MLflow<br>suivi et registre"]
     MLF --> API["API Blue / Green<br>FastAPI"]
-    CLIENT(["Hôtel"]) --> NGINX["Nginx"] --> API
+    CLIENT(["Hôtel"]) --> UI["Interface<br>Streamlit"] --> NGINX["Nginx"] --> API
     API --> PROM["Prometheus"] --> GRAF["Grafana"]
     B2 --> DRIFT["Surveillance<br>PSI, Evidently"]
     DRIFT -- "rapport de dérive" --> API
@@ -58,6 +58,7 @@ flowchart LR
 | Versions des données | DVC |
 | Suivi des entraînements et registre des modèles | MLflow |
 | API | FastAPI, Pydantic |
+| Interface | Streamlit |
 | Conteneurs et déploiement Blue/Green | Docker Compose, Nginx |
 | Orchestration | Prefect |
 | Surveillance et alerte | Prometheus, Grafana |
@@ -73,7 +74,7 @@ monitoring/   Configuration de Prometheus et de Grafana
 pipelines/    Flows Prefect, déploiement Blue/Green, rapport CML
 reports/      Métriques, graphiques et rapports de dérive
 screenshots/  Captures d'écran
-src/          Code source (api, data, features, models, monitoring)
+src/          Code source (api, data, features, models, monitoring, ui)
 tests/        Tests unitaires Pytest
 
 docker-compose.yml  API (deux copies), Nginx, MLflow, Prometheus et Grafana
@@ -147,6 +148,16 @@ docker compose down                       # arrête tout et garde les données
 > `docker compose down -v` supprime aussi les volumes, donc les modèles enregistrés dans MLflow.
 
 Aucun réglage n'est obligatoire. Pour en changer un, copier `.env.example` en `.env`.
+
+## Interface
+
+Une page web pour évaluer une réservation, sans écrire de JSON. Elle ne contient aucun modèle : elle envoie la réservation à l'API et affiche sa réponse. L'API doit être démarrée.
+
+```bash
+poetry run streamlit run src/ui/app.py    # http://127.0.0.1:8501
+```
+
+Deux exemples sont déjà prêts, une réservation risquée et une réservation sûre. Chaque évaluation apparaît dans Grafana. Pour utiliser une autre adresse d'API : `export API_URL=http://...`.
 
 ## API
 
